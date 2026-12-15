@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Météo SMUH</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--txt:#f8fafc;--mut:#94a3b8;--brd:#334155;--g:#22c55e;--o:#f97316;--r:#ef4444;--p:#a855f7}
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
+body{background:var(--bg);color:var(--txt);padding:14px;max-width:900px;margin:0 auto}
+header,.panel,.card{background:var(--card);border:1px solid var(--brd);border-radius:12px;padding:16px;margin-bottom:14px}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+h1{font-size:1.3rem}
+.clock{text-align:right}.time{font-size:1.2rem;font-weight:700}.date{font-size:0.8rem;color:var(--mut);text-transform:capitalize}
+.grid{display:grid;grid-template-columns:1fr auto 1.3fr 1fr;gap:10px;align-items:end}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.swap{justify-self:center}}
+.grp{display:flex;flex-direction:column;gap:5px}
+.lbl{display:flex;justify-content:space-between;font-size:0.75rem;font-weight:700;color:var(--mut);text-transform:uppercase}
+.lnk{background:none;border:none;color:#60a5fa;font-weight:700;font-size:0.75rem;text-decoration:underline;cursor:pointer}
+input[type=text]{width:100%;padding:12px;border-radius:8px;border:1px solid var(--brd);background:#0f172a;color:#fff;font-size:1rem;font-weight:700;text-transform:uppercase}
+.swap{padding:10px 14px;border-radius:8px;border:1px solid var(--brd);background:#334155;color:#fff;font-size:1.1rem;cursor:pointer}
+.opt{margin-top:12px;font-size:0.85rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.btn{width:100%;margin-top:12px;padding:14px;border-radius:8px;border:none;background:#2563eb;color:#fff;font-weight:700;font-size:1rem;cursor:pointer}
+.btn:hover{background:#1d4ed8}
+.leg{display:flex;gap:12px;flex-wrap:wrap;font-size:0.78rem;background:#1e293b;padding:10px;border-radius:8px;margin-bottom:16px;border:1px solid var(--brd)}
+.dot{width:10px;height:10px;border-radius:2px;display:inline-block;margin-right:4px}
+.ch{display:flex;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--brd);padding-bottom:10px;margin-bottom:12px;gap:8px}
+.icao{font-size:1.4rem;font-weight:800}.rb{padding:3px 8px;border-radius:6px;font-size:0.72rem;font-weight:800;background:#334155;margin-left:6px}
+.rb-auto{background:#1e40af;color:#93c5fd;border:1px solid #3b82f6}
+.bdgs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.bdg{padding:5px 10px;border-radius:6px;font-weight:700;font-size:0.8rem}
+.b-d{background:rgba(250,204,21,.15);color:#fde047;border:1px solid #fde047}.b-n{background:rgba(99,102,241,.2);color:#a5b4fc;border:1px solid #818cf8}
+.b-g{background:rgba(34,197,94,.2);color:#4ade80;border:1px solid #22c55e}.b-ng{background:rgba(239,68,68,.2);color:#f87171;border:1px solid #ef4444}
+.b-aero{background:rgba(56,189,248,.15);color:#38bdf8;border:1px solid #0284c7;text-decoration:none;padding:4px 8px;border-radius:6px;font-size:0.75rem;font-weight:700}
+.sun{font-size:0.78rem;color:var(--mut);margin-top:5px}.wl{font-size:0.72rem;font-weight:700;color:var(--mut);margin:8px 0 4px;display:flex;justify-content:space-between;align-items:center}
+.wb{font-family:monospace;background:#0b1120;padding:10px;border-radius:8px;font-size:0.95rem;line-height:1.5;word-wrap:break-word;white-space:pre-wrap}
+.wg{color:var(--g);font-weight:800;background:rgba(34,197,94,.15);padding:1px 4px;border-radius:4px}
+.wo{color:var(--o);font-weight:800;background:rgba(249,115,22,.15);padding:1px 4px;border-radius:4px}
+.wr{color:var(--r);font-weight:800;background:rgba(239,68,68,.2);padding:1px 4px;border-radius:4px}
+.wp{color:var(--p);font-weight:800;background:rgba(168,85,247,.2);padding:1px 4px;border-radius:4px}
+.err{background:rgba(239,68,68,.15);border:1px solid var(--r);color:#fca5a5;padding:12px;border-radius:8px;margin-bottom:12px}
+.inf{background:rgba(59,130,246,.15);border:1px solid #3b82f6;color:#93c5fd;padding:10px;border-radius:8px;margin-bottom:12px;font-size:0.85rem}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>🚁 Météo SMUH</h1><div style="font-size:0.8rem;color:var(--mut)">Aide à la décision VFR / Nuit</div></div>
+  <div class="clock"><div class="time" id="ct">--:--:--</div><div class="date" id="cd">...</div></div>
+</header>
+<div class="panel">
+  <div class="grid">
+    <div class="grp"><div class="lbl"><span>🛫 Départ</span><button class="lnk" onclick="saveB()">📌 Définir base</button></div><input type="text" id="dep" maxlength="4" value="LFOT"></div>
+    <button class="swap" onclick="swp()">⇅</button>
+    <div class="grp"><div class="lbl"><span>🛤️ En route (manuel)</span></div><input type="text" id="enr" placeholder="Ex: LFRM"></div>
+    <div class="grp"><div class="lbl"><span>🛬 Destination</span></div><input type="text" id="dst" maxlength="4" value="LFJR"></div>
+  </div>
+  <div class="opt"><label><input type="checkbox" id="auto" checked> Auto-détection axe (± 10 NM)</label><span id="bm" style="color:var(--mut)"></span></div>
+  <button class="btn" onclick="run()">Actualiser le bulletin météo</button>
+</div>
+<div class="leg">
+  <span><i class="dot" style="background:var(--g)"></i>&gt;8000m / &gt;1200ft</span>
+  <span><i class="dot" style="background:var(--o)"></i>3000-8000m / 600-1200ft</span>
+  <span><i class="dot" style="background:var(--r)"></i>2000-3000m / 300-600ft</span>
+  <span><i class="dot" style="background:var(--p)"></i>&lt;2000m / &lt;300ft</span>
+</div>
+<div id="res"></div>
+<script>
+const APTS={
+  LFAC:["Calais",50.96,1.95],LFAT:["Le Touquet",50.51,1.62],LFAQ:["Albert-Bray",49.97,2.69],
+  LFAY:["Amiens",49.87,2.38],LFBA:["Agen",44.17,0.59],LFBD:["Bordeaux-Mérignac",44.83,-0.71],
+  LFBE:["Bergerac",44.82,0.51],LFBG:["Cognac BA709",45.66,-0.32],LFBH:["La Rochelle",46.18,-1.19],
+  LFBI:["Poitiers",46.59,0.31],LFBL:["Limoges",45.86,1.18],LFBM:["Mont-de-Marsan BA118",43.91,-0.50],
+  LFBO:["Toulouse-Blagnac",43.63,1.37],LFBP:["Pau",43.38,-0.42],LFBT:["Tarbes-Lourdes",43.18,-0.01],
+  LFBU:["Angoulême",45.73,0.22],LFBV:["Brive",45.15,1.47],LFBX:["Périgueux",45.20,0.82],
+  LFBZ:["Biarritz",43.47,-1.53],LFCK:["Castres",43.55,2.29],LFCR:["Rodez",44.41,2.48],
+  LFDN:["Rochefort",45.89,-0.98],LFEC:["Ouessant",48.46,-5.06],LFEO:["Dinan",48.44,-2.10],
+  LFER:["Redon",47.65,-2.03],LFES:["Guiscriff",48.05,-3.66],LFEY:["Île d'Yeu",46.72,-2.39],
+  LFFD:["Saint-André-de-l'Eure",48.90,1.25],LFFI:["Ancenis",47.41,-1.18],LFFK:["Fontenay-le-Comte",46.44,-0.79],
+  LFFN:["Brienne-le-Château",48.43,4.48],LFFU:["Châteauneuf-sur-Cher",46.87,2.38],
+  LFGA:["Colmar",48.11,7.36],LFGJ:["Dole",47.04,5.43],LFHP:["Le Puy",45.08,3.76],
+  LFHQ:["Saint-Flour",45.08,2.99],LFHS:["Bourg-en-Bresse",46.20,5.29],LFHU:["Alpe d'Huez",45.09,6.09],
+  LFHV:["Villefranche",45.92,4.64],LFHY:["Moulins",46.53,3.42],LFJL:["Metz-Nancy",48.98,6.25],
+  LFJR:["Angers-Marcé",47.56,-0.31],LFKB:["Bastia",42.55,9.48],LFKC:["Calvi",42.52,8.79],
+  LFKF:["Figari",41.50,9.10],LFKJ:["Ajaccio",41.92,8.80],LFKS:["Solenzara BA126",41.92,9.41],
+  LFLB:["Chambéry",45.64,5.88],LFLC:["Clermont-Ferrand",45.79,3.16],LFLD:["Bourges",47.06,2.37],
+  LFLL:["Lyon-Saint-Exupéry",45.73,5.08],LFLN:["Saint-Yan",46.41,4.01],LFLP:["Annecy",45.93,6.10],
+  LFLS:["Grenoble",45.36,5.33],LFLU:["Valence",44.92,4.97],LFLV:["Vichy",46.17,3.40],
+  LFLW:["Aurillac",44.89,2.42],LFLX:["Châteauroux",46.86,1.72],LFLY:["Lyon-Bron",45.73,4.94],
+  LFMA:["Aix-Les Milles",43.51,5.37],LFMC:["Le Luc",43.38,6.39],LFMD:["Cannes",43.55,6.95],
+  LFMI:["Istres BA125",43.52,4.92],LFML:["Marseille",43.44,5.21],LFMN:["Nice",43.66,7.21],
+  LFMO:["Orange BA115",44.14,4.86],LFMP:["Perpignan",42.74,2.87],LFMT:["Montpellier",43.58,3.96],
+  LFMU:["Béziers",43.32,3.35],LFMV:["Avignon",43.91,4.90],LFMY:["Salon-de-Provence BA701",43.61,5.11],
+  LFNA:["Gap",44.45,6.04],LFNB:["Mende",44.50,3.53],LFNC:["Mont-Dauphin",44.68,6.60],
+  LFNH:["Carpentras",44.03,5.08],LFOA:["Avord BA702",47.05,2.63],LFOB:["Beauvais",49.45,2.11],
+  LFOC:["Châteaudun",48.06,1.38],LFOD:["Saumur",47.26,-0.11],LFOE:["Évreux BA105",49.03,1.22],
+  LFOH:["Le Havre",49.53,0.09],LFOI:["Abbeville",50.14,1.83],LFOJ:["Orléans-Bricy BA123",47.99,1.76],
+  LFOK:["Châlons-Vatry",48.78,4.18],LFOL:["L'Aigle",48.77,0.66],LFON:["Dreux",48.71,1.36],
+  LFOP:["Rouen",49.38,1.18],LFOR:["Chartres",48.46,1.52],LFOT:["Tours Val de Loire",47.43,0.73],
+  LFOU:["Cholet",47.08,-0.88],LFOV:["Laval",48.03,-0.74],LFOW:["Saint-Quentin",49.82,3.21],
+  LFOX:["Étampes",48.38,2.07],LFOZ:["Orléans-Saint-Denis",47.90,2.16],LFPB:["Paris-Le Bourget",48.97,2.44],
+  LFPC:["Creil BA110",49.25,2.52],LFPG:["Paris-CDG",49.01,2.55],LFPK:["Coulommiers",48.84,3.02],
+  LFPL:["Lognes",48.84,2.62],LFPM:["Melun-Villaroche",48.60,2.67],LFPN:["Toussus-le-Noble",48.75,2.11],
+  LFPO:["Paris-Orly",48.72,2.38],LFPT:["Pontoise",49.10,2.04],LFPV:["Villacoublay BA107",48.77,2.19],
+  LFQA:["Reims-Prunay",49.21,4.16],LFQB:["Troyes",48.32,4.02],LFQG:["Nevers",47.00,3.11],
+  LFQI:["Cambrai",50.22,3.15],LFQJ:["Maubeuge",50.31,4.03],LFQM:["Besançon",47.21,6.08],
+  LFQN:["Saint-Omer",50.73,2.23],LFQO:["Lille-Marcq",50.69,3.08],LFQP:["Phalsbourg",48.77,7.20],
+  LFQQ:["Lille-Lesquin",50.56,3.09],LFQT:["Merville",50.62,2.64],LFQV:["Charleville",49.78,4.65],
+  LFRB:["Brest",48.45,-4.42],LFRC:["Cherbourg",49.65,-1.47],LFRD:["Dinard",48.59,-2.08],
+  LFRE:["La Baule",47.29,-2.35],LFRF:["Granville",48.88,-1.56],LFRG:["Deauville",49.37,0.15],
+  LFRH:["Lorient",47.76,-3.44],LFRI:["La Roche-sur-Yon",46.70,-1.38],LFRJ:["Landivisiau BAN",48.53,-4.15],
+  LFRK:["Caen-Carpiquet",49.17,-0.45],LFRL:["Lanvéoc-Poulmic BAN",48.28,-4.45],LFRM:["Le Mans",47.95,0.20],
+  LFRN:["Rennes",48.07,-1.73],LFRO:["Lannion",48.75,-3.47],LFRP:["Ploërmel",47.95,-2.39],
+  LFRQ:["Quimper",47.97,-4.17],LFRS:["Nantes",47.15,-1.61],LFRT:["Saint-Brieuc",48.54,-2.85],
+  LFRU:["Morlaix",48.60,-3.82],LFRV:["Vannes",47.72,-2.73],LFRZ:["Saint-Nazaire",47.31,-2.15],
+  LFSB:["Bâle-Mulhouse",47.59,7.53],LFSD:["Dijon-Longvic",47.27,5.09],LFSG:["Épinal",48.32,6.07],
+  LFSI:["Saint-Dizier BA113",48.64,4.90],LFSL:["Toul-Rosières",48.78,5.98],LFSN:["Nancy-Essey",48.69,6.23],
+  LFSO:["Nancy-Ochey BA133",48.58,5.95],LFST:["Strasbourg",48.54,7.63],LFSX:["Luxeuil BA116",47.78,6.36],
+  LFTH:["Hyères BAN",43.10,6.15],LFTW:["Nîmes-Garons",43.76,4.42]
+};
+
+function tick(){
+  const n=new Date();
+  document.getElementById('ct').textContent=n.toLocaleTimeString('fr-FR')+' ('+n.toISOString().substr(11,5)+'Z)';
+  document.getElementById('cd').textContent=n.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+}
+setInterval(tick,1000);tick();
+
+function loadB(){const b=localStorage.getItem('smuh_b');if(b){document.getElementById('dep').value=b;document.getElementById('bm').textContent='Base : '+b;}}
+function saveB(){const v=document.getElementById('dep').value.trim().toUpperCase();if(v.length===4){localStorage.setItem('smuh_b',v);document.getElementById('bm').textContent='✅ Base '+v+' sauvée';}}
+function swp(){const a=document.getElementById('dep'),b=document.getElementById('dst'),t=a.value;a.value=b.value;b.value=t;run();}
+
+function dNM(a,b,c,d){const R=3440.065,x=(c-a)*Math.PI/180,y=(d-b)*Math.PI/180,z=Math.sin(x/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(y/2)**2;return R*2*Math.atan2(Math.sqrt(z),Math.sqrt(1-z));}
+function brg(a,b,c,d){const p1=a*Math.PI/180,p2=c*Math.PI/180,dl=(d-b)*Math.PI/180;return Math.atan2(Math.sin(dl)*Math.cos(p2),Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl));}
+function xtNM(a,b,c,d,e,f){const R=3440.065,g=dNM(a,b,e,f)/R;return Math.abs(Math.asin(Math.sin(g)*Math.sin(brg(a,b,e,f)-brg(a,b,c,d)))*R);}
+
+function sunC(dt,la,lo){
+  const r=Math.PI/180,g=180/Math.PI,doy=Math.floor((dt-new Date(dt.getFullYear(),0,0))/86400000),lh=lo/15;
+  function c(u){
+    const t=doy+((u?6:18)-lh)/24,M=.9856*t-3.289;
+    let L=(M+1.916*Math.sin(M*r)+.02*Math.sin(2*M*r)+282.634+360)%360;
+    let RA=(g*Math.atan(.91764*Math.tan(L*r))+360)%360;
+    RA=(RA+(Math.floor(L/90)*90-Math.floor(RA/90)*90))/15;
+    const sD=.39782*Math.sin(L*r),cD=Math.cos(Math.asin(sD)),cH=(Math.cos(90.833*r)-sD*Math.sin(la*r))/(cD*Math.cos(la*r));
+    let H=(u?360-g*Math.acos(cH):g*Math.acos(cH))/15,UT=(H+RA-.06571*t-6.622-lh)%24;
+    if(UT<0)UT+=24;
+    const res=new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth(),dt.getUTCDate()));res.setUTCMinutes(Math.round(UT*60));return res;
+  }
+  const sr=c(true),ss=c(false),dS=new Date(sr.getTime()-1800000),nS=new Date(ss.getTime()+1800000),now=new Date();
+  return{sr,ss,dS,nS,isD:(now>=dS&&now<=nS)};
+}
+function hm(d){return d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});}
+
+function col(t){
+  if(!t)return'Indisponible';
+  return t.split(/(\s+)/).map(k=>{
+    if(/^\s+$/.test(k))return k;
+    if(k==='CAVOK')return'<span class="wg">'+k+'</span>';
+    if(/^\d{4}$/.test(k)){const v=+k;return'<span class="'+(v>8000?'wg':v>=3000?'wo':v>=2000?'wr':'wp')+'">'+k+'</span>';}
+    if(/^(BKN|OVC|VV)\d{3}/.test(k)){const f=+k.slice(3,6)*100;return'<span class="'+(f>1200?'wg':f>=600?'wo':f>=300?'wr':'wp')+'">'+k+'</span>';}
+    return k;
+  }).join('');
+}
+
+function chk(raw,isD){
+  if(!raw)return null;let v=10000,c=99999;
+  if(!raw.includes('CAVOK'))raw.split(/\s+/).forEach((k,i)=>{if(i>2&&/^\d{4}$/.test(k))v=Math.min(v,+k);if(/^(BKN|OVC|VV)\d{3}/.test(k))c=Math.min(c,+k.slice(3,6)*100);});
+  return isD?(v>3000&&c>600):(v>8000&&c>1200);
+}
+
+async function getAptInfo(icao){
+  if(APTS[icao])return{icao,name:APTS[icao][0],lat:APTS[icao][1],lon:APTS[icao][2]};
+  try{
+    const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?name='+icao+'&count=1&language=fr');
+    const d=await r.json();
+    if(d&&d.results&&d.results[0])return{icao,name:d.results[0].name,lat:d.results[0].latitude,lon:d.results[0].longitude};
+  }catch(e){}
+  return{icao,name:icao,lat:47.0,lon:2.0};
+}
+
+async function getMetar(icao){
+  try{
+    const r=await fetch('https://metar.vatsim.net/'+icao);
+    if(r.ok){const t=(await r.text()).trim();if(t.includes(icao))return t;}
+  }catch(e){}
+  return null;
+}
+
+async function getTaf(icao){
+  // 1. Miroir CORS natif HawgOps (AviationWeather.gov sans proxy tiers bloqué)
+  try{
+    const r1=await fetch('https://api.hawg-ops.com/wx/taf?ids='+icao+'&format=raw');
+    if(r1.ok){
+      const t1=(await r1.text()).trim();
+      if(t1 && t1.includes(icao) && !t1.startsWith('<') && !t1.startsWith('{')){
+        return t1.replace(/^TAF\s+/,'');
+      }
+    }
+  }catch(e){}
+
+  // 2. Secours via proxies publics sur l'API officielle AWC
+  const target='https://aviationweather.gov/api/data/taf?ids='+icao+'&format=raw';
+  const proxies=[
+    'https://api.allorigins.win/raw?url='+encodeURIComponent(target),
+    'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(target)
+  ];
+  for(const u of proxies){
+    try{
+      const r=await fetch(u);
+      if(!r.ok)continue;
+      const t=(await r.text()).trim();
+      if(t && t.includes(icao) && !t.startsWith('<') && !t.startsWith('{')){
+        return t.replace(/^TAF\s+/,'');
+      }
+    }catch(e){}
+  }
+  return 'TAF non publié pour ce terrain (voir Aeroweb)';
+}
+
+function findEnRoute(sD,sA,totNM,excludeSet){
+  const found=[];
+  for(const [code,data] of Object.entries(APTS)){
+    if(excludeSet.has(code))continue;
+    const lat=data[1],lon=data[2];
+    const d1=dNM(sD.lat,sD.lon,lat,lon);
+    const d2=dNM(lat,lon,sA.lat,sA.lon);
+    if(d1<=totNM && d2<=totNM){
+      const xtrack=xtNM(sD.lat,sD.lon,sA.lat,sA.lon,lat,lon);
+      if(xtrack<=10){
+        found.push({code,distFromDep:d1,xtrack:Math.round(xtrack)});
+      }
+    }
+  }
+  found.sort((a,b)=>a.distFromDep-b.distFromDep);
+  return found;
+}
+
+async function run(){
+  const dep=document.getElementById('dep').value.trim().toUpperCase();
+  const enr=document.getElementById('enr').value.trim().toUpperCase();
+  const dst=document.getElementById('dst').value.trim().toUpperCase();
+  const autoOn=document.getElementById('auto').checked;
+  const out=document.getElementById('res');
+
+  const mL=enr?enr.split(/[\s,;]+/).filter(x=>x.length===4):[];
+  const steps=[];
+  if(dep.length===4)steps.push({code:dep,r:'DÉPART',auto:false});
+  mL.forEach(c=>{if(c!==dep&&c!==dst)steps.push({code:c,r:'EN ROUTE',auto:false});});
+  if(dst.length===4&&dst!==dep)steps.push({code:dst,r:'DESTINATION',auto:false});
+
+  if(!steps.length){out.innerHTML='<div class="err">Saisissez un code OACI valide.</div>';return;}
+  out.innerHTML='<div style="text-align:center;padding:20px;color:var(--mut)">Chargement météo en cours...</div>';
+
+  try{
+    const baseInfos=await Promise.all(steps.map(s=>getAptInfo(s.code)));
+    const sD=baseInfos[0],sA=baseInfos[baseInfos.length-1];
+    const tNM=(steps.length>1)?dNM(sD.lat,sD.lon,sA.lat,sA.lon):0;
+
+    let finalSteps=[...steps];
+    if(autoOn && tNM>15){
+      const exclude=new Set(steps.map(s=>s.code));
+      const autoList=findEnRoute(sD,sA,tNM,exclude);
+      const destStep=(dst.length===4&&dst!==dep)?finalSteps.pop():null;
+      autoList.forEach(a=>finalSteps.push({code:a.code,r:'AXE (±'+a.xtrack+' NM)',auto:true}));
+      if(destStep)finalSteps.push(destStep);
+    }
+
+    const infos=await Promise.all(finalSteps.map(s=>getAptInfo(s.code)));
+    const wx=await Promise.all(finalSteps.map(async(s,i)=>{
+      const [met,taf]=await Promise.all([getMetar(s.code),getTaf(s.code)]);
+      const dist=i===0?'0 NM':Math.round(dNM(sD.lat,sD.lon,infos[i].lat,infos[i].lon))+' NM';
+      return{st:infos[i],r:s.r,auto:s.auto,d:dist,met,taf};
+    }));
+
+    out.innerHTML=tNM?'<div class="inf">🧭 '+dep+' ➔ '+dst+' : <b>'+Math.round(tNM)+' NM</b></div>':'';
+    wx.forEach(it=>{
+      const s=it.st,sn=sunC(new Date(),s.lat,s.lon),ok=chk(it.met,sn.isD);
+      const badgeClass=it.auto?'rb rb-auto':'rb';
+      const aeroUrl='https://aviation.meteo.fr/showmessage.php?code='+s.icao;
+      out.innerHTML+='<div class="card"><div class="ch"><div><span class="icao">'+s.icao+'</span><span class="'+badgeClass+'">'+it.r+' • '+it.d+'</span><div style="font-size:0.85rem;color:var(--mut)">'+s.name+'</div></div><div><div class="bdgs"><span class="bdg '+(sn.isD?'b-d':'b-n')+'">'+(sn.isD?'☀️ JOUR':'🌙 NUIT')+'</span>'+(ok!==null?'<span class="bdg '+(ok?'b-g':'b-ng')+'">'+(ok?'✅ MINIMA OK':'⛔ SOUS MINIMA')+'</span>':'')+'</div><div class="sun">Lever: '+hm(sn.sr)+' (Jour '+hm(sn.dS)+') • Coucher: '+hm(sn.ss)+' (Nuit '+hm(sn.nS)+')</div></div></div><div class="wl"><span>METAR</span><a class="b-aero" href="'+aeroUrl+'" target="_blank" rel="noopener">↗ Aeroweb</a></div><div class="wb">'+col(it.met||'METAR non diffusé pour ce terrain')+'</div><div class="wl">TAF</div><div class="wb">'+col(it.taf)+'</div></div>';
+    });
+  }catch(e){out.innerHTML='<div class="err">Détail erreur : '+e.message+'</div>';}
+}
+loadB();
+</script>
+</body>
+</html>
